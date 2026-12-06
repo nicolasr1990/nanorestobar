@@ -124,16 +124,18 @@
   /* El saludo conserva la tipografía original (pedido del dueño): cursiva Dancing Script + Inter. */
   .greeting-script{font-family:var(--script);font-weight:700;font-size:40px;color:#f0bc82;line-height:1;
     text-shadow:0 2px 20px rgba(221,147,80,0.3),0 3px 14px rgba(0,0,0,0.6);opacity:0;animation:textIn 600ms var(--ease-out) 2s forwards}
-  /* Bienvenida del QR: toda la frase en cursiva, del mismo tamaño, y aparece como escrita a mano:
-     una máscara de borde suave corre de izquierda a derecha, renglón por renglón, a ritmo de pluma. */
+  /* Bienvenida del QR: toda la frase en cursiva, del mismo tamaño, y aparece como escrita a mano.
+     Una sola "pluma" recorre los dos renglones seguidos (el JS mueve una máscara de borde suave):
+     apenas termina "Qué alegría" empieza "verte por acá", sin pausa. */
   #saludoLanding{line-height:1.18;max-width:300px}
-  #saludoLanding .renglon{display:block;padding:0 0.12em}
-  #saludoLanding.escribiendo .renglon{
-    -webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 60%);mask-image:linear-gradient(90deg,#000 40%,transparent 60%);
-    -webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
-    -webkit-mask-position:100% 0;mask-position:100% 0;
-    animation:aMano var(--dur,1s) cubic-bezier(0.42,0.1,0.58,0.95) var(--delay,0s) forwards}
-  @keyframes aMano{to{-webkit-mask-position:0 0;mask-position:0 0}}
+  #saludoLanding .renglon{display:block;width:max-content;margin:0 auto;padding:0 0.12em}
+  /* Indicador de que pasa sola a la carta (debajo de la nota, en el flujo para que no se pise en celulares bajitos): una píldora que se va pintando de dorado. Tocar entra ya. */
+  .intro-pill-wrap{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;animation:fadeIn 500ms var(--ease-out) var(--ini,2s) forwards}
+  .intro-pill{position:relative;overflow:hidden;min-width:200px;height:46px;border-radius:var(--radius-pill);border:1px solid rgba(242,178,51,0.45);display:flex;align-items:center;justify-content:center;font:600 14px var(--body);color:var(--accent-light);letter-spacing:0.02em;cursor:pointer}
+  .intro-pill::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(90deg,rgba(242,178,51,0.12),rgba(242,178,51,0.32));transform-origin:left;transform:scaleX(0);animation:introPill var(--dur,3s) linear var(--ini,2s) forwards}
+  .intro-pill span{position:relative}
+  @keyframes introPill{to{transform:scaleX(1)}}
+  .intro-pill-hint{font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#8f877e}
   .greeting-sub{font-family:'Inter',-apple-system,sans-serif;font-weight:400;font-size:13px;color:#9c9690;margin-top:8px;letter-spacing:0.02em;text-shadow:0 2px 8px rgba(0,0,0,0.6);
     opacity:0;animation:textIn 600ms var(--ease-out) 2.08s forwards}
   .greeting-sub b{color:var(--text);font-weight:600}
@@ -612,6 +614,7 @@
       <div class="mesa-badge-text"><small>MESA</small><b id="mesaNum">5</b></div>
     </div>
     <div class="landing-note">Mirá el menú y los precios desde acá. Si estás en el local, para pedir avisale a tu mesero o moza.</div>
+    <div class="intro-pill-wrap" id="introPill"><div class="intro-pill"><span>Abriendo la carta…</span></div><div class="intro-pill-hint">o tocá para entrar ya</div></div>
   </div>
 </div>
 
@@ -2191,16 +2194,43 @@ function iniciarIntroLanding(){
   const liviano=document.documentElement.classList.contains('liviano');
   el.innerHTML='<span class="renglon">Qué alegría</span><span class="renglon">verte por acá</span>';
   const inicio=reducir?0:(liviano?0.35:1.9);   // en segundos; arranca cuando se apaga el neón del logo
-  const r1=1.0, r2=1.15, pausa=0.12;           // cada renglón tarda lo que tardaría la mano en escribirlo
+  const escritura=1.9;                         // lo que tarda la pluma en escribir los dos renglones
   let fin=inicio;
   if(!reducir){
-    const [a,b]=el.querySelectorAll('.renglon');
-    a.style.setProperty('--delay',inicio+'s'); a.style.setProperty('--dur',r1+'s');
-    b.style.setProperty('--delay',(inicio+r1+pausa)+'s'); b.style.setProperty('--dur',r2+'s');
-    el.classList.add('escribiendo');
-    fin=inicio+r1+pausa+r2;
+    // Una sola pluma para los dos renglones: avanza a lo largo del ancho de "Qué alegría" y
+    // sigue de inmediato por "verte por acá", con un leve arranque y frenada al final.
+    const renglones=[...el.querySelectorAll('.renglon')];
+    const borde=14; // ancho (px) del borde suave de la tinta
+    const mascara=(r,x)=>{
+      const g=`linear-gradient(90deg,#000 ${x-borde}px,transparent ${x+borde}px)`;
+      r.style.webkitMaskImage=g; r.style.maskImage=g;
+    };
+    renglones.forEach(r=>mascara(r,-borde));
+    setTimeout(()=>{
+      const anchos=renglones.map(r=>r.offsetWidth+borde*2);
+      const total=anchos[0]+anchos[1];
+      const t0=performance.now();
+      const paso=ahora=>{
+        const k=Math.min(1,(ahora-t0)/(escritura*1000));
+        const e=k<0.5?2*k*k*0.6+k*0.4:1-(Math.pow(-2*k+2,2)/2)*0.6-(1-k)*0.4; // suave al empezar y al terminar
+        const x=e*total-borde;
+        mascara(renglones[0],x);
+        mascara(renglones[1],x-anchos[0]);
+        if(k<1) requestAnimationFrame(paso);
+        else renglones.forEach(r=>{ r.style.webkitMaskImage='none'; r.style.maskImage='none'; });
+      };
+      requestAnimationFrame(paso);
+    },inicio*1000);
+    fin=inicio+escritura;
   }
-  setTimeout(entrarAlMenuDesdeIntro,(fin+(reducir?1.5:1.1))*1000);
+  const alMenu=fin+(reducir?1.5:1.0);
+  // Píldora que se va llenando hasta que entra sola a la carta.
+  const pill=document.getElementById('introPill');
+  if(pill){
+    pill.style.setProperty('--ini',inicio+'s');
+    pill.style.setProperty('--dur',(alMenu-inicio)+'s');
+  }
+  setTimeout(entrarAlMenuDesdeIntro,alMenu*1000);
   document.getElementById('screen-landing').addEventListener('click',entrarAlMenuDesdeIntro);
 }
 
