@@ -124,6 +124,16 @@
   /* El saludo conserva la tipografía original (pedido del dueño): cursiva Dancing Script + Inter. */
   .greeting-script{font-family:var(--script);font-weight:700;font-size:40px;color:#f0bc82;line-height:1;
     text-shadow:0 2px 20px rgba(221,147,80,0.3),0 3px 14px rgba(0,0,0,0.6);opacity:0;animation:textIn 600ms var(--ease-out) 2s forwards}
+  /* Bienvenida del QR: toda la frase en cursiva, del mismo tamaño, y aparece como escrita a mano:
+     una máscara de borde suave corre de izquierda a derecha, renglón por renglón, a ritmo de pluma. */
+  #saludoLanding{line-height:1.18;max-width:300px}
+  #saludoLanding .renglon{display:block;padding:0 0.12em}
+  #saludoLanding.escribiendo .renglon{
+    -webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 60%);mask-image:linear-gradient(90deg,#000 40%,transparent 60%);
+    -webkit-mask-size:260% 100%;mask-size:260% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    -webkit-mask-position:100% 0;mask-position:100% 0;
+    animation:aMano var(--dur,1s) cubic-bezier(0.42,0.1,0.58,0.95) var(--delay,0s) forwards}
+  @keyframes aMano{to{-webkit-mask-position:0 0;mask-position:0 0}}
   .greeting-sub{font-family:'Inter',-apple-system,sans-serif;font-weight:400;font-size:13px;color:#9c9690;margin-top:8px;letter-spacing:0.02em;text-shadow:0 2px 8px rgba(0,0,0,0.6);
     opacity:0;animation:textIn 600ms var(--ease-out) 2.08s forwards}
   .greeting-sub b{color:var(--text);font-weight:600}
@@ -596,14 +606,12 @@
         <path d="M20 4c2 5-2 6-2 10 0 2 1.5 3 3 3s3-1.5 3-3c3 2 5 6 5 10 0 6-4 11-9 11S9 30 9 24c0-4 2-7 4-9 0 2 1 3.5 3 3.5 3 0 3-3 2-6C17 9 18 6 20 4z"/>
       </svg>
     </div>
-    <div class="greeting-script">Qué alegría</div>
-    <div class="greeting-sub">tenerte en la mesa hoy</div>
+    <div class="greeting-script" id="saludoLanding" aria-label="Qué alegría verte por acá">Qué alegría verte por acá</div>
     <div class="mesa-badge" id="mesaBadge">
       <span class="dot"></span>
       <div class="mesa-badge-text"><small>MESA</small><b id="mesaNum">5</b></div>
     </div>
-    <button class="cta-primary" onclick="openMenu()">Ver el menú <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-    <div class="landing-note">Mirá el menú y los precios desde acá. Para pedir, avisale directamente a tu mesero o moza.</div>
+    <div class="landing-note">Mirá el menú y los precios desde acá. Si estás en el local, para pedir avisale a tu mesero o moza.</div>
   </div>
 </div>
 
@@ -1168,6 +1176,7 @@ function elegirCanal(canal){
   openMenu();
 }
 function goTo(screen){
+  if(screen==='landing' && introHecha){ openMenu(); return; }
   const target=document.getElementById('screen-'+screen);
   const current=document.querySelector('#app .screen.active');
   if(current && current!==target){
@@ -2165,6 +2174,36 @@ function resetDemo(){
   goTo(canal === 'mesa' ? 'landing' : 'selector');
 }
 
+// ---------- Bienvenida del QR: se escribe el saludo y pasa sola a la carta ----------
+// Sin botón "Ver el menú": termina el logo en neón, se escribe "Qué alegría verte por acá"
+// y entra solo al menú. Tocar la pantalla entra antes. Una vez que pasó, ya no se vuelve a la
+// portada (la flecha de volver se esconde en modo mesa).
+var introHecha=false;
+function entrarAlMenuDesdeIntro(){
+  if(introHecha) return;
+  if(!document.getElementById('screen-landing').classList.contains('active')) return; // ej. QR inválido
+  introHecha=true;
+  openMenu();
+}
+function iniciarIntroLanding(){
+  const el=document.getElementById('saludoLanding');
+  const reducir=window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const liviano=document.documentElement.classList.contains('liviano');
+  el.innerHTML='<span class="renglon">Qué alegría</span><span class="renglon">verte por acá</span>';
+  const inicio=reducir?0:(liviano?0.35:1.9);   // en segundos; arranca cuando se apaga el neón del logo
+  const r1=1.0, r2=1.15, pausa=0.12;           // cada renglón tarda lo que tardaría la mano en escribirlo
+  let fin=inicio;
+  if(!reducir){
+    const [a,b]=el.querySelectorAll('.renglon');
+    a.style.setProperty('--delay',inicio+'s'); a.style.setProperty('--dur',r1+'s');
+    b.style.setProperty('--delay',(inicio+r1+pausa)+'s'); b.style.setProperty('--dur',r2+'s');
+    el.classList.add('escribiendo');
+    fin=inicio+r1+pausa+r2;
+  }
+  setTimeout(entrarAlMenuDesdeIntro,(fin+(reducir?1.5:1.1))*1000);
+  document.getElementById('screen-landing').addEventListener('click',entrarAlMenuDesdeIntro);
+}
+
 // ---------- Init ----------
 if(CARTA_URL && !MESA_URL){
   // Modo carta: mismo QR en todas las mesas, no hay número de mesa real que mostrar.
@@ -2174,6 +2213,10 @@ if(CARTA_URL && !MESA_URL){
 }
 document.getElementById('envioCostoAviso').textContent = `Te lo llevamos hasta tu casa`;
 if(state.canal) fetchMenuFromSheet();
+if(state.canal==='mesa'){
+  document.querySelector('#catTopbar .topbar-back').style.visibility='hidden';
+  iniciarIntroLanding();
+}
 validarMesaAlCargar();
 
 function validarMesaAlCargar(){
