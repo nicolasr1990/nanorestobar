@@ -135,6 +135,11 @@
   .intro-pill::before{content:'';position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(90deg,rgba(242,178,51,0.12),rgba(242,178,51,0.32));transform-origin:left;transform:scaleX(0);animation:introPill var(--dur,3s) linear var(--ini,2s) forwards}
   .intro-pill span{position:relative}
   @keyframes introPill{to{transform:scaleX(1)}}
+  /* Aviso de cómo pedir: ya no está en la portada (no se llegaba a leer); sube desde abajo al entrar
+     a la carta, se queda unos segundos y se va. Tocarlo lo cierra. */
+  .aviso-pedir{position:fixed;left:50%;bottom:calc(24px + var(--safe-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:60;display:flex;align-items:center;gap:9px;padding:12px 18px;border-radius:var(--radius-pill);background:rgba(24,20,16,0.96);border:1px solid rgba(242,178,51,0.35);box-shadow:0 10px 30px rgba(0,0,0,0.5);color:var(--text);font-size:14px;white-space:nowrap;transition:opacity 350ms ease,transform 350ms var(--ease-out)}
+  .aviso-pedir.visible{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .aviso-pedir svg{width:17px;height:17px;color:var(--accent-light);flex:none}
   .intro-pill-hint{font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#8f877e}
   .greeting-sub{font-family:'Inter',-apple-system,sans-serif;font-weight:400;font-size:13px;color:#9c9690;margin-top:8px;letter-spacing:0.02em;text-shadow:0 2px 8px rgba(0,0,0,0.6);
     opacity:0;animation:textIn 600ms var(--ease-out) 2.08s forwards}
@@ -613,10 +618,11 @@
       <span class="dot"></span>
       <div class="mesa-badge-text"><small>MESA</small><b id="mesaNum">5</b></div>
     </div>
-    <div class="landing-note">Mirá el menú y los precios desde acá. Si estás en el local, para pedir avisale a tu mesero o moza.</div>
     <div class="intro-pill-wrap" id="introPill"><div class="intro-pill"><span>Abriendo la carta…</span></div><div class="intro-pill-hint">o tocá para entrar ya</div></div>
   </div>
 </div>
+
+<div class="aviso-pedir" id="avisoPedir" role="status" onclick="this.classList.remove('visible')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1Z"/><path d="M20 16a8 8 0 1 0-16 0"/><path d="M12 4v4"/><path d="M10 4h4"/></svg><span>Para pedir, avisale a tu mozo o moza</span></div>
 
 <div class="screen" id="screen-selector">
   <div class="landing">
@@ -2187,6 +2193,10 @@ function entrarAlMenuDesdeIntro(){
   if(!document.getElementById('screen-landing').classList.contains('active')) return; // ej. QR inválido
   introHecha=true;
   openMenu();
+  // Aviso de cómo pedir: sube al rato de entrar a la carta y se va solo a los 5 segundos.
+  const aviso=document.getElementById('avisoPedir');
+  setTimeout(()=>aviso.classList.add('visible'),700);
+  setTimeout(()=>aviso.classList.remove('visible'),5700);
 }
 function iniciarIntroLanding(){
   const el=document.getElementById('saludoLanding');
